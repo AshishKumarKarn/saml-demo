@@ -1,0 +1,29 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: identity-provider
+  thymeleaf:
+    cache: false
+
+# Custom SAML IdP settings consumed by IdpProperties.
+idp:
+  # The IdP's SAML entityID — a stable, globally-unique identifier (a URI by convention). It appears
+  # as the <Issuer> of every Response/Assertion this IdP mints. SPs pin this value when validating.
+  entity-id: http://localhost:9000/idp
+  # The Single Sign-On endpoint advertised in metadata; where SPs send AuthnRequests (Redirect binding).
+  sso-url: http://localhost:9000/idp/sso
+  # Lifetime (seconds) of an issued assertion — bounds the Conditions NotOnOrAfter window.
+  assertion-ttl-seconds: 300
+  # Allowed clock skew (seconds) the IdP bakes into NotBefore to tolerate small clock differences.
+  clock-skew-seconds: 30
+  # PKCS#12 keystore holding the RSA signing key + self-signed certificate.
+  keystore: classpath:idp-keystore.p12
+  keystore-password: changeit
+  key-alias: idp-signing
+  key-password: changeit
+
+logging:
+  level:
+    com.example.saml: DEBUG

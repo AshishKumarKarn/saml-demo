@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!--
+  IdP login page, rendered by the SSO endpoint (GET /idp/sso).
+
+  The original DEFLATE+Base64 SAMLRequest and the RelayState are carried forward as hidden fields so
+  they survive the POST /idp/login submission. The user only types a username + password; on success
+  the IdP mints a signed assertion and auto-POSTs it to the SP.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Sign in &middot; Demo SAML IdP</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f4f5f7; display: flex; justify-content: center; padding-top: 60px; }
+        .card { background: #fff; padding: 32px 40px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,.08); width: 330px; }
+        h1 { font-size: 20px; margin: 0 0 4px; }
+        .sub { color: #777; font-size: 13px; margin-bottom: 20px; }
+        label { display: block; font-size: 13px; margin: 12px 0 4px; color: #333; }
+        input[type=text], input[type=password] { width: 100%; padding: 9px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        button { margin-top: 20px; width: 100%; padding: 10px; background: #6a1b9a; color: #fff; border: 0; border-radius: 6px; font-size: 15px; cursor: pointer; }
+        button:hover { background: #581580; }
+        .error { background: #fde8e8; color: #b91c1c; padding: 8px 10px; border-radius: 6px; font-size: 13px; margin-bottom: 8px; }
+        .hint { margin-top: 16px; font-size: 12px; color: #888; text-align: center; }
+        .sp { font-size: 12px; color: #555; background: #f3e5f5; padding: 6px 8px; border-radius: 6px; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>Demo SAML Identity Provider</h1>
+    <div class="sub">Authenticate to continue</div>
+
+    <div class="sp">Service Provider: <strong th:text="${spEntityId}">sp</strong></div>
+
+    <div class="error" th:if="${error}" th:text="${error}">error</div>
+
+    <form method="post" action="/idp/login">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" autofocus autocomplete="username"/>
+
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="current-password"/>
+
+        <!-- Hidden: the original SAML request context, replayed on submit -->
+        <input type="hidden" name="SAMLRequest" th:value="${samlRequest}"/>
+        <input type="hidden" name="RelayState" th:value="${relayState}"/>
+
+        <button type="submit">Sign in</button>
+    </form>
+
+    <div class="hint">Demo users: <code>alice</code> / <code>bob</code> &middot; password: <code>password</code></div>
+</div>
+</body>
+</html>

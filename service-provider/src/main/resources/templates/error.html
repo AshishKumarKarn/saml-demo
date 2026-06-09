@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Sign-in failed &middot; Demo SAML SP</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f4f5f7; display: flex; justify-content: center; padding-top: 60px; }
+        .card { background: #fff; padding: 32px 40px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,.08); width: 460px; }
+        h1 { font-size: 21px; margin: 0 0 10px; color: #b91c1c; }
+        .reason { background: #fde8e8; color: #b91c1c; padding: 10px 12px; border-radius: 6px; font-size: 14px; font-family: monospace; }
+        a.btn { display: inline-block; margin-top: 18px; padding: 9px 16px; background: #2d6cdf; color: #fff; text-decoration: none; border-radius: 6px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>SAML sign-in failed</h1>
+    <p>The assertion returned by the IdP did not pass validation:</p>
+    <div class="reason" th:text="${reason}">reason</div>
+    <a class="btn" th:href="@{/}">Back to home</a>
+</div>
+</body>
+</html>

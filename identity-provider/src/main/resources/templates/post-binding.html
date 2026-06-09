@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!--
+  HTTP-POST binding response page.
+
+  After a successful login the IdP returns this tiny page. The browser auto-submits the form, POSTing
+  the Base64 SAMLResponse (with the signed assertion) and the RelayState back to the SP's Assertion
+  Consumer Service. JavaScript performs the submit automatically; the button is a no-JS fallback.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Signing you in&hellip;</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f4f5f7; text-align: center; padding-top: 80px; color: #444; }
+    </style>
+</head>
+<body onload="document.forms[0].submit()">
+<p>Signing you in&hellip;</p>
+<form method="post" th:action="${acsUrl}">
+    <input type="hidden" name="SAMLResponse" th:value="${samlResponse}"/>
+    <input type="hidden" name="RelayState" th:value="${relayState}"/>
+    <noscript><button type="submit">Continue</button></noscript>
+</form>
+</body>
+</html>

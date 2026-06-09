@@ -1,0 +1,28 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: service-provider
+  thymeleaf:
+    cache: false
+
+# Custom SAML SP settings consumed by SpProperties.
+sp:
+  # This SP's SAML entityID. It is the <Issuer> of our AuthnRequest and the <Audience> we require in
+  # the returned assertion.
+  entity-id: http://localhost:8080/sp
+  # Our Assertion Consumer Service URL — where the IdP POSTs the signed Response. Must match what the
+  # IdP has registered for us.
+  acs-url: http://localhost:8080/sp/acs
+  # The IdP we trust.
+  idp-entity-id: http://localhost:9000/idp
+  idp-sso-url: http://localhost:9000/idp/sso
+  # The IdP's signing certificate (PEM). Assertions are only accepted if signed by this exact key.
+  idp-certificate: classpath:idp-signing-cert.pem
+  # Allowed clock skew (seconds) when checking assertion time-bounds.
+  clock-skew-seconds: 60
+
+logging:
+  level:
+    com.example.saml: DEBUG

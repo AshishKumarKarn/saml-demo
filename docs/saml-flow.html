@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>SAML SSO — Request/Response Flow</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color:#1f2933; font-size:12px; line-height:1.5; margin:0; }
+  code, pre { font-family:"SF Mono","Menlo","Consolas",monospace; }
+  h1 { font-size:27px; margin:0 0 4px; }
+  h2 { font-size:19px; margin:30px 0 10px; padding-bottom:5px; border-bottom:2px solid #7e57c2; color:#4a148c; page-break-after:avoid; }
+  h3 { font-size:14px; margin:0 0 8px; color:#4a148c; page-break-after:avoid; }
+  p { margin:0 0 9px; }
+  .cover { padding:40px 0 10px; border-bottom:1px solid #e0e0e0; }
+  .cover .sub { color:#607d8b; font-size:14px; }
+  .meta { margin-top:14px; font-size:11px; color:#546e7a; }
+  .meta span { display:inline-block; background:#f3e5f5; border-radius:4px; padding:2px 8px; margin:2px 6px 2px 0; }
+  table.roles { width:100%; border-collapse:collapse; margin:10px 0 4px; font-size:11.5px; }
+  table.roles th, table.roles td { border:1px solid #dce3ea; padding:6px 9px; text-align:left; vertical-align:top; }
+  table.roles th { background:#4a148c; color:#fff; }
+  table.roles tr:nth-child(even) td { background:#faf6fd; }
+  .diagram { width:100%; height:auto; margin:6px 0 4px; }
+  .seq { max-width:720px; }
+  .t-title { font:600 12px -apple-system,Arial; fill:#263238; }
+  .t-sub { font:10px -apple-system,Arial; fill:#546e7a; }
+  .t-edge { font:9px -apple-system,Arial; fill:#37474f; }
+  .t-actor { font:600 11px -apple-system,Arial; fill:#fff; }
+  .t-msg { font:8.5px "SF Mono",Menlo,monospace; fill:#263238; }
+  .t-note { font:italic 8px -apple-system,Arial; fill:#6a1b9a; }
+  .step { margin:0 0 16px; page-break-inside:avoid; }
+  .num { display:inline-block; min-width:22px; height:22px; line-height:22px; text-align:center; background:#7e57c2; color:#fff; border-radius:50%; font-size:12px; margin-right:9px; padding:0 4px; }
+  .io { margin:6px 0; }
+  .io-label { font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin-bottom:2px; }
+  .req-label { color:#2e7d32; }
+  .res-label { color:#1565c0; }
+  pre { margin:0; padding:9px 11px; border-radius:6px; font-size:10px; line-height:1.45; white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere; }
+  pre.req { background:#f1f8f2; border:1px solid #c8e6c9; }
+  pre.res { background:#f4f8fd; border:1px solid #bbdefb; }
+  .legend { font-size:10.5px; color:#546e7a; margin:4px 0 0; }
+  .note-box { background:#fff8e1; border:1px solid #ffe082; border-radius:6px; padding:10px 13px; font-size:11px; margin:10px 0; }
+  ul { margin:6px 0 10px 18px; padding:0; }
+  li { margin:3px 0; }
+  .pb { page-break-before:always; }
+</style></head>
+<body>
+
+<div class="cover">
+  <h1>SAML 2.0 — Request &amp; Response Flow</h1>
+  <div class="sub">Web Browser SSO profile (SP-initiated) · a hand-rolled Spring Boot demo</div>
+  <div class="meta">
+    <span>Generated 2026-06-09</span>
+    <span>Identity Provider :9000</span>
+    <span>Service Provider :8080</span>
+    <span>Enveloped XML-DSig · RSA-SHA256</span>
+    <span>Redirect + POST bindings</span>
+  </div>
+  <p style="margin-top:14px">Every request and response below was captured live with <code>curl</code> against the two
+  running services. The SAML XML is real, decoded from the actual <code>SAMLRequest</code>/<code>SAMLResponse</code>
+  (signature and certificate blobs truncated for readability).</p>
+</div>
+
+<h2>1 · Roles</h2>
+<table class="roles">
+  <tr><th>Component</th><th>SAML role</th><th>Port</th><th>Responsibility</th></tr>
+  <tr><td>identity-provider</td><td>Identity Provider (IdP)</td><td>9000</td><td>Authenticates users; issues and signs the SAML assertion; publishes metadata + signing certificate.</td></tr>
+  <tr><td>service-provider</td><td>Service Provider (SP)</td><td>8080</td><td>Builds the AuthnRequest; consumes the Response at its ACS; validates signature, conditions, audience, subject; starts the session.</td></tr>
+</table>
+
+<h2>2 · Architecture</h2>
+
+<svg viewBox="0 0 820 250" xmlns="http://www.w3.org/2000/svg" class="diagram">
+  <defs>
+    <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#37474f"/></marker>
+  </defs>
+  <rect x="340" y="100" width="140" height="60" rx="10" fill="#eceff1" stroke="#90a4ae"/>
+  <text x="410" y="126" text-anchor="middle" class="t-title">User-Agent</text>
+  <text x="410" y="144" text-anchor="middle" class="t-sub">Browser</text>
+
+  <rect x="40" y="100" width="170" height="60" rx="10" fill="#e3f2fd" stroke="#42a5f5"/>
+  <text x="125" y="126" text-anchor="middle" class="t-title">Service Provider</text>
+  <text x="125" y="144" text-anchor="middle" class="t-sub">SP · :8080</text>
+
+  <rect x="610" y="100" width="170" height="60" rx="10" fill="#ede7f6" stroke="#7e57c2"/>
+  <text x="695" y="126" text-anchor="middle" class="t-title">Identity Provider</text>
+  <text x="695" y="144" text-anchor="middle" class="t-sub">IdP · :9000</text>
+
+  <!-- SP <-> Browser -->
+  <line x1="210" y1="120" x2="336" y2="120" stroke="#37474f" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="273" y="112" text-anchor="middle" class="t-edge">302 AuthnRequest</text>
+  <line x1="336" y1="142" x2="210" y2="142" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+  <text x="273" y="158" text-anchor="middle" class="t-edge">POST assertion → ACS</text>
+
+  <!-- Browser <-> IdP -->
+  <line x1="484" y1="120" x2="606" y2="120" stroke="#37474f" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="545" y="112" text-anchor="middle" class="t-edge">GET /idp/sso</text>
+  <line x1="606" y1="142" x2="484" y2="142" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+  <text x="545" y="158" text-anchor="middle" class="t-edge">signed Response</text>
+
+  <!-- trust: IdP cert pinned at SP -->
+  <path d="M610,150 C400,235 320,235 125,162" fill="none" stroke="#9e9e9e" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <text x="367" y="232" text-anchor="middle" class="t-edge">IdP signing certificate pinned at SP (trust anchor)</text>
+</svg>
+
+<p class="legend">The browser is the relay: it carries the AuthnRequest to the IdP (Redirect binding) and the signed
+Response back to the SP (POST binding). The grey dashed line is the SP's trust anchor — the IdP's signing certificate,
+pinned at the SP so assertions can be verified offline.</p>
+
+<h2>3 · Sequence of the full flow</h2>
+<svg viewBox="0 0 780 700" xmlns="http://www.w3.org/2000/svg" class="diagram seq">
+<defs>
+      <marker id="s" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#37474f"/></marker>
+      <marker id="sr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#1565c0"/></marker>
+    </defs>
+<rect x="35" y="18" width="190" height="30" rx="6" fill="#263238"/>
+<text x="130" y="38" text-anchor="middle" class="t-actor">Browser</text>
+<line x1="130" y1="48" x2="130" y2="660" stroke="#b0bec5" stroke-width="1"/>
+<rect x="285" y="18" width="190" height="30" rx="6" fill="#263238"/>
+<text x="380" y="38" text-anchor="middle" class="t-actor">Service Provider :8080</text>
+<line x1="380" y1="48" x2="380" y2="660" stroke="#b0bec5" stroke-width="1"/>
+<rect x="555" y="18" width="190" height="30" rx="6" fill="#263238"/>
+<text x="650" y="38" text-anchor="middle" class="t-actor">Identity Provider :9000</text>
+<line x1="650" y1="48" x2="650" y2="660" stroke="#b0bec5" stroke-width="1"/>
+<line x1="130" y1="86" x2="380" y2="86" stroke="#37474f" stroke-width="1.5" marker-end="url(#s)"/>
+<text x="255" y="80" text-anchor="middle" class="t-msg">1  GET /login</text>
+<line x1="380" y1="142" x2="130" y2="142" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#sr)"/>
+<text x="255" y="136" text-anchor="middle" class="t-msg">302 → /idp/sso?SAMLRequest&amp;RelayState</text>
+<text x="255" y="155" text-anchor="middle" class="t-note">▸ AuthnRequest ID stored in session</text>
+<line x1="130" y1="198" x2="650" y2="198" stroke="#37474f" stroke-width="1.5" marker-end="url(#s)"/>
+<text x="390" y="192" text-anchor="middle" class="t-msg">2  GET /idp/sso  (DEFLATE+Base64 AuthnRequest)</text>
+<line x1="650" y1="254" x2="130" y2="254" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#sr)"/>
+<text x="390" y="248" text-anchor="middle" class="t-msg">200 login page</text>
+<line x1="130" y1="310" x2="650" y2="310" stroke="#37474f" stroke-width="1.5" marker-end="url(#s)"/>
+<text x="390" y="304" text-anchor="middle" class="t-msg">3  POST /idp/login (alice, password)</text>
+<text x="390" y="323" text-anchor="middle" class="t-note">▸ credentials verified, assertion SIGNED</text>
+<line x1="650" y1="366" x2="130" y2="366" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#sr)"/>
+<text x="390" y="360" text-anchor="middle" class="t-msg">200 auto-POST form (SAMLResponse)</text>
+<line x1="130" y1="422" x2="380" y2="422" stroke="#37474f" stroke-width="1.5" marker-end="url(#s)"/>
+<text x="255" y="416" text-anchor="middle" class="t-msg">4  POST /sp/acs (Base64 SAMLResponse)</text>
+<text x="255" y="435" text-anchor="middle" class="t-note">▸ verify sig, conditions, audience, InResponseTo</text>
+<line x1="380" y1="478" x2="130" y2="478" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#sr)"/>
+<text x="255" y="472" text-anchor="middle" class="t-msg">302 → /profile  (session established)</text>
+<line x1="130" y1="534" x2="380" y2="534" stroke="#37474f" stroke-width="1.5" marker-end="url(#s)"/>
+<text x="255" y="528" text-anchor="middle" class="t-msg">5  GET /profile</text>
+<line x1="380" y1="590" x2="130" y2="590" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#sr)"/>
+<text x="255" y="584" text-anchor="middle" class="t-msg">200 protected page</text>
+</svg>
+<p class="legend">Dashed blue arrows are responses. Because the assertion travels through the user's browser, its
+integrity rests entirely on the XML signature — which is why the SP verifies it against a pinned certificate before
+trusting a single claim.</p>
+
+<div class="pb"></div>
+<h2>4 · Step-by-step with curl</h2>
+<section class="step">
+      <h3><span class="num">1</span>SP starts SSO — build the AuthnRequest</h3>
+      <p>The user hits a protected page, so the SP builds a <code>&lt;samlp:AuthnRequest&gt;</code>, remembers its <code>ID</code> in the session (to match later), DEFLATE+Base64-encodes it, and 302-redirects the browser to the IdP using the HTTP-Redirect binding. A cookie jar keeps the SP session across calls.</p>
+      <div class="io"><div class="io-label req-label">Request</div><pre class="req"><code>curl -i -c cookies.txt &#x27;http://localhost:8080/login?returnTo=/profile&#x27;</code></pre></div><div class="io"><div class="io-label res-label">Response (302, Location truncated)</div><pre class="res"><code>HTTP/1.1 302
+Location: http://localhost:9000/idp/sso?SAMLRequest=fZLLasMwEEX3+QqhfWrFzctDbEgTSgN9mMTtopuiyHIjkC…f46s9w0=&amp;RelayState=%2Fprofile</code></pre></div><div class="io"><div class="io-label res-label">Decoded AuthnRequest (the SAMLRequest, inflated)</div><pre class="res"><code>&lt;samlp:AuthnRequest xmlns:samlp=&quot;urn:oasis:names:tc:SAML:2.0:protocol&quot; xmlns:saml=&quot;urn:oasis:names:tc:SAML:2.0:assertion&quot; ID=&quot;_b18dfcc6052e40dc9b57342f7980600f&quot; Version=&quot;2.0&quot; IssueInstant=&quot;2026-06-09T04:27:15Z&quot; Destination=&quot;http://localhost:9000/idp/sso&quot; ProtocolBinding=&quot;urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST&quot; AssertionConsumerServiceURL=&quot;http://localhost:8080/sp/acs&quot;&gt;
+  &lt;saml:Issuer&gt;http://localhost:8080/sp&lt;/saml:Issuer&gt;
+  &lt;samlp:NameIDPolicy Format=&quot;urn:oasis:names:tc:SAML:2.0:nameid-format:unspecified&quot; AllowCreate=&quot;true&quot;/&gt;
+&lt;/samlp:AuthnRequest&gt;</code></pre></div>
+    </section><section class="step">
+      <h3><span class="num">2</span>IdP SSO endpoint — decode the request, show login</h3>
+      <p>The IdP inflates the <code>SAMLRequest</code>, confirms the SP's <code>&lt;Issuer&gt;</code> is registered, and renders a login page carrying the original request as hidden fields.</p>
+      <div class="io"><div class="io-label req-label">Request</div><pre class="req"><code>curl -G http://localhost:9000/idp/sso \
+  --data-urlencode &#x27;SAMLRequest=&lt;base64 from step 1&gt;&#x27; \
+  --data-urlencode &#x27;RelayState=/profile&#x27;</code></pre></div><div class="io"><div class="io-label res-label">Response</div><pre class="res"><code>HTTP/1.1 200 OK
+Content-Type: text/html
+
+&lt;!-- IdP login form; SAMLRequest + RelayState carried as hidden fields --&gt;
+&lt;form method=&quot;post&quot; action=&quot;/idp/login&quot;&gt; … username / password … &lt;/form&gt;</code></pre></div>
+    </section><section class="step">
+      <h3><span class="num">3</span>Login — IdP authenticates and SIGNS the assertion</h3>
+      <p>The user submits credentials. The IdP verifies them, builds a <code>&lt;samlp:Response&gt;</code> with one <code>&lt;saml:Assertion&gt;</code>, and <strong>signs the assertion</strong> with an enveloped XML signature (RSA-SHA256, exclusive-c14n). It returns an auto-submitting form whose hidden <code>SAMLResponse</code> is the Base64 of that signed XML.</p>
+      <div class="io"><div class="io-label req-label">Request</div><pre class="req"><code>curl http://localhost:9000/idp/login \
+  -d &#x27;username=alice&#x27; -d &#x27;password=password&#x27; \
+  --data-urlencode &#x27;SAMLRequest=&lt;base64 from step 1&gt;&#x27; \
+  -d &#x27;RelayState=/profile&#x27;</code></pre></div><div class="io"><div class="io-label res-label">Response — decoded SAMLResponse (signature values truncated)</div><pre class="res"><code>&lt;samlp:Response xmlns:samlp=&quot;urn:oasis:names:tc:SAML:2.0:protocol&quot; xmlns:saml=&quot;urn:oasis:names:tc:SAML:2.0:assertion&quot; Destination=&quot;http://localhost:8080/sp/acs&quot; ID=&quot;_ee1db09b78404053a38c270797d6934a&quot; InResponseTo=&quot;_b18dfcc6052e40dc9b57342f7980600f&quot; IssueInstant=&quot;2026-06-09T04:27:39Z&quot; Version=&quot;2.0&quot;&gt;
+  &lt;saml:Issuer&gt;http://localhost:9000/idp&lt;/saml:Issuer&gt;
+  &lt;samlp:Status&gt;
+    &lt;samlp:StatusCode Value=&quot;urn:oasis:names:tc:SAML:2.0:status:Success&quot;/&gt;
+  &lt;/samlp:Status&gt;
+  &lt;saml:Assertion ID=&quot;_13564cf3e5a44461a4928575ab19e0cd&quot; IssueInstant=&quot;2026-06-09T04:27:39Z&quot; Version=&quot;2.0&quot;&gt;
+    &lt;saml:Issuer&gt;http://localhost:9000/idp&lt;/saml:Issuer&gt;
+    &lt;ds:Signature xmlns:ds=&quot;http://www.w3.org/2000/09/xmldsig#&quot;&gt;
+      &lt;ds:SignedInfo&gt;
+        &lt;ds:CanonicalizationMethod Algorithm=&quot;http://www.w3.org/2001/10/xml-exc-c14n#&quot;/&gt;
+        &lt;ds:SignatureMethod Algorithm=&quot;http://www.w3.org/2001/04/xmldsig-more#rsa-sha256&quot;/&gt;
+        &lt;ds:Reference URI=&quot;#_13564cf3e5a44461a4928575ab19e0cd&quot;&gt;
+          &lt;ds:Transforms&gt;
+            &lt;ds:Transform Algorithm=&quot;http://www.w3.org/2000/09/xmldsig#enveloped-signature&quot;/&gt;
+            &lt;ds:Transform Algorithm=&quot;http://www.w3.org/2001/10/xml-exc-c14n#&quot;/&gt;
+          &lt;/ds:Transforms&gt;
+          &lt;ds:DigestMethod Algorithm=&quot;http://www.w3.org/2001/04/xmlenc#sha256&quot;/&gt;
+          &lt;ds:DigestValue&gt;VzZ0nY+psBVTxv0vkInEFYpJHABKfdv9ygUNIkXBPfM=&lt;/ds:DigestValue&gt;
+        &lt;/ds:Reference&gt;
+      &lt;/ds:SignedInfo&gt;
+      &lt;ds:SignatureValue&gt;JJGGEIPgsBOY3CwAKYbreP+r1wLWHGplLMT20M6b…Ht+jeVwQ==&lt;/ds:SignatureValue&gt;
+      &lt;ds:KeyInfo&gt;
+        &lt;ds:X509Data&gt;
+          &lt;ds:X509Certificate&gt;MIIDEjCCAfqgAwIBAgIJAIWiyqG0bU6rMA0GCSqG…MfYP9A4A==&lt;/ds:X509Certificate&gt;
+        &lt;/ds:X509Data&gt;
+      &lt;/ds:KeyInfo&gt;
+    &lt;/ds:Signature&gt;
+    &lt;saml:Subject&gt;
+      &lt;saml:NameID Format=&quot;urn:oasis:names:tc:SAML:2.0:nameid-format:unspecified&quot;&gt;alice&lt;/saml:NameID&gt;
+      &lt;saml:SubjectConfirmation Method=&quot;urn:oasis:names:tc:SAML:2.0:cm:bearer&quot;&gt;
+        &lt;saml:SubjectConfirmationData InResponseTo=&quot;_b18dfcc6052e40dc9b57342f7980600f&quot; NotOnOrAfter=&quot;2026-06-09T04:32:39Z&quot; Recipient=&quot;http://localhost:8080/sp/acs&quot;/&gt;
+      &lt;/saml:SubjectConfirmation&gt;
+    &lt;/saml:Subject&gt;
+    &lt;saml:Conditions NotBefore=&quot;2026-06-09T04:27:09Z&quot; NotOnOrAfter=&quot;2026-06-09T04:32:39Z&quot;&gt;
+      &lt;saml:AudienceRestriction&gt;
+        &lt;saml:Audience&gt;http://localhost:8080/sp&lt;/saml:Audience&gt;
+      &lt;/saml:AudienceRestriction&gt;
+    &lt;/saml:Conditions&gt;
+    &lt;saml:AuthnStatement AuthnInstant=&quot;2026-06-09T04:27:39Z&quot; SessionIndex=&quot;_4f70579a66f7415589778c1098e11487&quot;&gt;
+      &lt;saml:AuthnContext&gt;
+        &lt;saml:AuthnContextClassRef&gt;urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport&lt;/saml:AuthnContextClassRef&gt;
+      &lt;/saml:AuthnContext&gt;
+    &lt;/saml:AuthnStatement&gt;
+    &lt;saml:AttributeStatement&gt;
+      &lt;saml:Attribute Name=&quot;displayName&quot; NameFormat=&quot;urn:oasis:names:tc:SAML:2.0:attrname-format:basic&quot;&gt;
+        &lt;saml:AttributeValue&gt;Alice Anderson&lt;/saml:AttributeValue&gt;
+      &lt;/saml:Attribute&gt;
+      &lt;saml:Attribute Name=&quot;email&quot; NameFormat=&quot;urn:oasis:names:tc:SAML:2.0:attrname-format:basic&quot;&gt;
+        &lt;saml:AttributeValue&gt;alice@example.com&lt;/saml:AttributeValue&gt;
+      &lt;/saml:Attribute&gt;
+    &lt;/saml:AttributeStatement&gt;
+  &lt;/saml:Assertion&gt;
+&lt;/samlp:Response&gt;</code></pre></div>
+    </section><section class="step">
+      <h3><span class="num">4</span>ACS — SP validates the Response</h3>
+      <p>The browser POSTs the Base64 <code>SAMLResponse</code> to the SP's Assertion Consumer Service. The SP decodes it and runs the full validation chain: <em>signature against the pinned IdP cert → status → issuer → conditions/timing → audience → bearer subject confirmation → InResponseTo</em>. Only then is a session created and the user redirected to their destination.</p>
+      <div class="io"><div class="io-label req-label">Request</div><pre class="req"><code>curl -i -b cookies.txt http://localhost:8080/sp/acs \
+  --data-urlencode &#x27;SAMLResponse=&lt;base64 from step 3&gt;&#x27; \
+  -d &#x27;RelayState=/profile&#x27;</code></pre></div><div class="io"><div class="io-label res-label">Response</div><pre class="res"><code>HTTP/1.1 302
+Location: http://localhost:8080/profile</code></pre></div>
+    </section><section class="step">
+      <h3><span class="num">5</span>Protected page — identity from the assertion</h3>
+      <p>With an authenticated session, the protected profile page renders the identity and attributes the SP pulled out of the validated, signed assertion.</p>
+      <div class="io"><div class="io-label req-label">Request</div><pre class="req"><code>curl -b cookies.txt http://localhost:8080/profile</code></pre></div><div class="io"><div class="io-label res-label">Rendered values</div><pre class="res"><code>NameID         : alice
+Display name   : Alice Anderson
+Email          : alice@example.com
+Session index  : _4f70579a66f7415589778c1098e11487</code></pre></div>
+    </section>
+
+<h2 class="pb">5 · Rejected assertions</h2>
+<p>The same ACS endpoint, fed bad input. These show the validation actually bites — one cryptographic failure, one
+semantic failure.</p>
+<section class="step">
+      <h3><span class="num">E1</span>Tampered assertion → signature fails</h3>
+      <p>An attacker intercepts the POST and rewrites an attribute value (here, the email) <em>after</em> the IdP signed it. The digest no longer matches, so signature validation fails before any claim is trusted.</p>
+      <div class="io"><div class="io-label req-label">Request</div><pre class="req"><code># email changed alice@example.com → attacker@evil.com inside the signed XML
+curl -i http://localhost:8080/sp/acs \
+  --data-urlencode &#x27;SAMLResponse=&lt;tampered base64&gt;&#x27; -d &#x27;RelayState=/profile&#x27;</code></pre></div><div class="io"><div class="io-label res-label">Response — rejected</div><pre class="res"><code>Sign-in failed:
+  Signature is cryptographically invalid</code></pre></div>
+    </section><section class="step">
+      <h3><span class="num">E2</span>Replayed assertion → InResponseTo mismatch</h3>
+      <p>A previously-valid, correctly-signed <code>SAMLResponse</code> is replayed into a <em>different</em> login session. Its <code>InResponseTo</code> points at the first request, not the one this session issued, so the SP rejects it — defeating capture-and-replay.</p>
+      <div class="io"><div class="io-label req-label">Request</div><pre class="req"><code># fresh GET /login (new request ID in session), then replay the OLD response
+curl -i -b new-session.txt http://localhost:8080/sp/acs \
+  --data-urlencode &#x27;SAMLResponse=&lt;original valid base64&gt;&#x27; -d &#x27;RelayState=/profile&#x27;</code></pre></div><div class="io"><div class="io-label res-label">Response — rejected</div><pre class="res"><code>Sign-in failed:
+  InResponseTo does not match the AuthnRequest we issued</code></pre></div>
+    </section>
+
+<h2>6 · Why each check matters</h2>
+<ul>
+  <li><strong>Assertion signature (pinned cert)</strong> — the assertion passes through the browser, so the signature
+      is the only thing preventing tampering or forgery. The SP verifies against a pinned IdP certificate and ignores
+      the key embedded in the message.</li>
+  <li><strong>Reference binding</strong> — the verified signature must actually cover the asserted element, closing the
+      XML Signature Wrapping attack.</li>
+  <li><strong>Issuer</strong> — the assertion must come from the one IdP this SP trusts.</li>
+  <li><strong>Conditions (NotBefore / NotOnOrAfter)</strong> — bounds the validity window; expired assertions are rejected.</li>
+  <li><strong>AudienceRestriction</strong> — the assertion is usable only at the SP it was minted for, so it can't be
+      replayed at a different SP.</li>
+  <li><strong>Bearer SubjectConfirmation</strong> — <code>Recipient</code> must be this SP's ACS, and
+      <code>InResponseTo</code> must match a request this SP actually issued (replay / injection protection).</li>
+</ul>
+
+<div class="note-box"><strong>Demo only.</strong> The IdP signing key ships in the repo, users and SP registrations
+live in memory, transport is plain HTTP, AuthnRequests are unsigned, and there is no Single Logout or assertion
+encryption. The goal is to make every SAML step visible.</div>
+
+</body></html>
